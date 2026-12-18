@@ -20,6 +20,10 @@ const INSET = 0.9; // мм: отступ от рамки клетки, чтоб�
 
 export class TemplateReadError extends Error {}
 
+const NOT_TEMPLATE =
+  'Не знайдено 4 чорні квадрати по кутах. Підходить лише фото заповненого шаблону з кроку 1 (не будь-який рукопис): ' +
+  'роздрукуйте шаблон, впишіть літери ручкою і сфотографуйте весь аркуш, щоб усі 4 кути були в кадрі.';
+
 export interface Glyph {
   char: string;
   variant: number;
@@ -70,7 +74,8 @@ export function findMarkers(g: Gray): Marker[] {
     const c = list[i];
     const bw = c.maxX - c.minX + 1;
     const bh = c.maxY - c.minY + 1;
-    if (bw < minSide * 0.015 || bh < minSide * 0.015 || bw > minSide * 0.12 || bh > minSide * 0.12) continue;
+    const minMark = Math.max(6, minSide * 0.008); // мелкий лист на большом скриншоте
+    if (bw < minMark || bh < minMark || bw > minSide * 0.12 || bh > minSide * 0.12) continue;
     const aspect = bw / bh;
     if (aspect < 0.4 || aspect > 2.5) continue; // сильный ракурс сплющивает квадрат
     const fill = c.area / (bw * bh);
@@ -81,7 +86,7 @@ export function findMarkers(g: Gray): Marker[] {
     const centerOwn = labels[cy * g.w + cx] === i + 1;
     cands.push({ x: c.cx, y: c.cy, solid: centerOwn, size: Math.sqrt(c.area) });
   }
-  if (cands.length < 4) throw new TemplateReadError('Не знайдено 4 чорні квадрати по кутах. Сфотографуйте весь аркуш, щоб усі кути були в кадрі.');
+  if (cands.length < 4) throw new TemplateReadError(NOT_TEMPLATE);
 
   // метки — самые крупные из похожих на квадрат (квадратики кода страницы заметно меньше)
   const bySize = [...cands].sort((a, b) => b.size - a.size);
@@ -199,6 +204,9 @@ export function readTemplatePage(g: Gray): PageResult {
       top: by + cut.y / GLYPH_PX_PER_MM - cell.baselineY,
       alpha: cut.alpha,
     });
+  }
+  if (glyphs.length === 0) {
+    throw new TemplateReadError(`Шаблон (сторінка ${page + 1}) порожній: впишіть у клітинки літери ручкою, потім сфотографуйте.`);
   }
   return { page, glyphs, empty };
 }

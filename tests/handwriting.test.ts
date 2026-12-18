@@ -5,7 +5,7 @@ import { normalizeText, TEMPLATE_PAGES } from '../src/handwriting/charset';
 import { decodePhoto, readTemplatePage, TemplateReadError, type PageResult } from '../src/handwriting/extract';
 import { buildProfile, loadProfile, type LoadedProfile } from '../src/handwriting/profile';
 import { renderText } from '../src/handwriting/render';
-import { decodePageCode, PAGE_COUNT, pageCodeBits, renderTemplatePdf } from '../src/handwriting/template';
+import { decodePageCode, PAGE_COUNT, pageCodeBits, renderTemplatePdf, renderTemplatePng } from '../src/handwriting/template';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -60,6 +60,18 @@ describe('распознавание фото шаблона', () => {
     expect(Math.abs(bottom(a))).toBeLessThan(0.8);
     expect(bottom(r)).toBeGreaterThan(1.5);
     expect(a.h).toBeLessThan(r.h);
+  });
+
+  it('порожній шаблон → помилка «впишіть літери»; дрібна сторінка на великому скриншоті читається', async () => {
+    const { createCanvas, loadImage } = await import('@napi-rs/canvas');
+    await expect(async () => readTemplatePage(await decodePhoto(await renderTemplatePng(0, 8)))).rejects.toThrow(/порожній/);
+    const img = await loadImage(photos[0]);
+    const c = createCanvas(1920, 1080);
+    const x = c.getContext('2d');
+    x.fillStyle = '#525659';
+    x.fillRect(0, 0, 1920, 1080);
+    x.drawImage(img, 760, 290, (500 * img.width) / img.height, 500);
+    expect(readTemplatePage(await decodePhoto(await c.encode('png'))).page).toBe(0);
   });
 
   it('не шаблон → понятная ошибка', async () => {
