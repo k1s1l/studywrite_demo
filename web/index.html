@@ -39,9 +39,27 @@
     <section class="card" id="step2">
       <div class="num">2</div>
       <div class="grow">
-        <h2>Сфотографуйте аркуші</h2>
-        <p>Потрібне фото саме <b>заповненого шаблону з кроку 1</b> (звичайний рукопис не підійде). Фото згори, при денному світлі, без тіні, усі 4 чорні квадрати по кутах — у кадрі. Можна обрати кілька фото одразу.</p>
-
+        <h2>Ваш почерк</h2>
+        <div id="hasProfile" class="profile-box" hidden>
+          <div class="status" id="profileStatus"></div>
+          <details class="alphabet" id="alphabetBox">
+            <summary>Перевірити розпізнані літери</summary>
+            <img id="alphabetImg" alt="Ваші літери">
+          </details>
+          <div class="row">
+            <label class="file small">
+              <input type="file" id="morePhotos" accept="image/jpeg,image/png,image/webp" multiple>
+              <span>Додати / замінити сторінку шаблону</span>
+            </label>
+            <button class="btn ghost danger" id="deleteBtn">Видалити мій почерк</button>
+          </div>
+        </div>
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="tabTpl" role="tab">За шаблоном</button>
+          <button class="tab" data-tab="tabPhoto" role="tab">З фото зошита</button>
+        </div>
+        <div id="tabTpl">
+        <p>Потрібне фото саме <b>заповненого шаблону з кроку 1</b>. Фото згори, при денному світлі, без тіні, усі 4 чорні квадрати по кутах — у кадрі. Можна обрати кілька фото одразу.</p>
         <div id="noProfile">
           <label class="file">
             <input type="file" id="photos" accept="image/jpeg,image/png,image/webp" multiple>
@@ -54,21 +72,35 @@
           <button class="btn" id="createBtn" disabled>Розпізнати почерк</button>
         </div>
 
-        <div id="hasProfile" hidden>
-          <div class="status" id="profileStatus"></div>
-          <details class="alphabet" id="alphabetBox">
-            <summary>Перевірити розпізнані літери</summary>
-            <img id="alphabetImg" alt="Ваші літери">
-          </details>
-          <div class="row">
-            <label class="file small">
-              <input type="file" id="morePhotos" accept="image/jpeg,image/png,image/webp" multiple>
-              <span>Додати / замінити сторінку</span>
+        <ul class="report" id="report"></ul>
+        </div>
+        <div id="tabPhoto" hidden>
+          <p>Завантажте фото сторінки, написаної вашою рукою (як у звичайному зошиті). Потім <b>обведіть рамкою літеру</b> — потягніть по ній пальцем або мишкою — і вкажіть, яка це літера. Кожну літеру потрібно хоча б раз, часті (о, а, е, и, н, т, і, р, с) — 2–3 рази. Клітинку чи лінійку сайт прибирає сам.</p>
+          <label class="file"><input type="file" id="nbPhoto" accept="image/*"><span id="nbLabel">Обрати фото зошита</span></label>
+          <div id="nbEditor" hidden>
+            <div class="toolbar">
+              <button class="btn ghost sm" id="zoomOut" title="Зменшити">−</button>
+              <span id="zoomVal">100%</span>
+              <button class="btn ghost sm" id="zoomIn" title="Збільшити">+</button>
+              <label class="check inline"><input type="checkbox" id="panMode"><span>Рухати фото</span></label>
+              <button class="btn ghost sm" id="undoSel">Скасувати останню</button>
+            </div>
+            <div class="viewer" id="viewer"><canvas id="nbCanvas"></canvas></div>
+            <div class="selbar" id="selBar" hidden>
+              <canvas id="selThumb" width="72" height="72"></canvas>
+              <label>Яка це літера? <input id="selChar" maxlength="1" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+              <button class="btn sm" id="selOk">Додати</button>
+              <button class="btn ghost sm" id="selCancel">Скасувати</button>
+            </div>
+            <p class="hint" id="nbHint"></p>
+            <div class="chips" id="chips"></div>
+            <label class="check">
+              <input type="checkbox" id="consent2">
+              <span>Це <b>мій власний</b> почерк. Я не використовуватиму сервіс для підписів, документів чи підробки чужого почерку.</span>
             </label>
-            <button class="btn ghost danger" id="deleteBtn">Видалити мій почерк</button>
+            <button class="btn" id="nbSave" disabled>Зберегти літери</button>
           </div>
         </div>
-        <ul class="report" id="report"></ul>
       </div>
     </section>
 

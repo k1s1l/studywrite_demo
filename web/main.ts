@@ -2,6 +2,9 @@
 import { REQUIRED_PAGES } from '../src/handwriting/charset';
 import { decodePhoto, readTemplatePage, TemplateReadError, type PageResult } from '../src/handwriting/extract';
 import { photographPage, type Surface } from '../src/handwriting/photo';
+import { cutSelection, lettersFromPhoto, PHOTO_PAGE_BASE, type Selection } from '../src/handwriting/fromPhoto';
+import { DIGITS, LOWER, UPPER } from '../src/handwriting/charset';
+import type { Gray } from '../src/handwriting/imageOps';
 import { buildProfile, loadProfile, type HandProfileData, type LoadedProfile } from '../src/handwriting/profile';
 import { pagesToPdf, renderAlphabetSheet, renderText, type Ink, type PageFormat, type Paper } from '../src/handwriting/render';
 import { renderTemplatePdf } from '../src/handwriting/template';
@@ -91,14 +94,15 @@ async function showProfile() {
   $('step3').classList.toggle('disabled', !has);
   if (!data) return;
   loaded = await loadProfile(data);
-  const pages = data.pages.map((p) => p + 1);
-  const need = [...Array(REQUIRED_PAGES).keys()].map((p) => p + 1).filter((p) => !pages.includes(p));
+  const tpl = data.pages.filter((p) => p < PHOTO_PAGE_BASE).map((p) => p + 1);
+  const photos = data.pages.filter((p) => p >= PHOTO_PAGE_BASE).length;
+  const need = tpl.length ? [...Array(REQUIRED_PAGES).keys()].map((p) => p + 1).filter((p) => !tpl.includes(p)) : [];
   const st = $('profileStatus');
   st.className = 'status' + (need.length || data.missing.length ? ' partial' : '');
-  let msg = `Почерк збережено у цьому браузері: ${data.glyphs.length} літер, сторінки ${pages.join(', ')}.`;
+  const src = [tpl.length ? `сторінки шаблону ${tpl.join(', ')}` : '', photos ? `фото зошита: ${photos}` : ''].filter(Boolean).join('; ');
+  let msg = `Почерк збережено у цьому браузері: ${data.glyphs.length} літер (${src}).`;
   if (need.length) msg += ` Додайте ще сторінку ${need.join(' і ')} шаблону.`;
-  if (data.missing.length) msg += ` Не заповнено: ${data.missing.slice(0, 30).join(' ')}${data.missing.length > 30 ? '…' : ''}`;
-  if (!pages.includes(3)) msg += ' Латиниця (сторінка 3) — за бажанням.';
+  if (data.missing.length) msg += ` Ще немає: ${data.missing.slice(0, 40).join(' ')}${data.missing.length > 40 ? '…' : ''} — ці символи буде пропущено.`;
   st.textContent = msg;
   const png = await renderAlphabetSheet(loaded);
   if (alphabetUrl) URL.revokeObjectURL(alphabetUrl);
@@ -269,6 +273,225 @@ $('shuffleBtn').addEventListener('click', () => {
 });
 $('pdfBtn').addEventListener('click', () => produce('pdf', $<HTMLButtonElement>('pdfBtn')));
 $('jpgBtn').addEventListener('click', () => produce('images', $<HTMLButtonElement>('jpgBtn')));
+
+// --- крок 2б: літери з фото зошита ---
+document.querySelectorAll<HTMLButtonElement>('.tab').forEach((t) =>
+  t.addEventListener('click', () => {
+    document.querySelectorAll<HTMLButtonElement>('.tab').forEach((x) => {
+      x.classList.toggle('active', x === t);
+      $(x.dataset.tab!).hidden = x !== t;
+    });
+  }),
+);
+
+const nb = {
+  gray: null as Gray | null,
+  image: null as HTMLCanvasElement | null,
+  sels: [] as Selection[],
+  zoom: 1,
+  drag: null as { x0: number; y0: number; x1: number; y1: number } | null,
+  pending: null as Selection | null,
+};
+const nbCanvas = $<HTMLCanvasElement>('nbCanvas');
+const ALL_CHIPS = [...LOWER, ...UPPER, ...DIGITS];
+
+function nbScale(): number {
+  const fit = Math.min(1, ($('viewer').clientWidth - 2) / (nb.gray?.w ?? 1));
+  return fit * nb.zoom;
+}
+function nbDraw() {
+  if (!nb.gray || !nb.image) return;
+  const sc = nbScale();
+  nbCanvas.width = Math.round(nb.gray.w * sc);
+  nbCanvas.height = Math.round(nb.gray.h * sc);
+  const ctx = nbCanvas.getContext('2d')!;
+  ctx.drawImage(nb.image, 0, 0, nbCanvas.width, nbCanvas.height);
+  ctx.lineWidth = 2;
+  ctx.font = 'bold 14px system-ui, sans-serif';
+  for (const s of nb.sels) {
+    ctx.strokeStyle = '#1f9d55';
+    ctx.strokeRect(s.x * sc, s.y * sc, s.w * sc, s.h * sc);
+    ctx.fillStyle = '#1f9d55';
+    ctx.fillRect(s.x * sc, s.y * sc - 18, 18, 18);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(s.char, s.x * sc + 4, s.y * sc - 4);
+  }
+  const r = nb.pending ?? (nb.drag && { x: Math.min(nb.drag.x0, nb.drag.x1), y: Math.min(nb.drag.y0, nb.drag.y1), w: Math.abs(nb.drag.x1 - nb.drag.x0), h: Math.abs(nb.drag.y1 - nb.drag.y0) });
+  if (r) {
+    ctx.strokeStyle = '#2f6bff';
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(r.x * sc, r.y * sc, r.w * sc, r.h * sc);
+    ctx.setLineDash([]);
+  }
+  $('zoomVal').textContent = `${Math.round(nb.zoom * 100)}%`;
+}
+function nbChips() {
+  const count = new Map<string, number>();
+  for (const s of nb.sels) count.set(s.char, (count.get(s.char) ?? 0) + 1);
+  const box = $('chips');
+  box.innerHTML = '';
+  for (const ch of ALL_CHIPS) {
+    const n = count.get(ch) ?? 0;
+    const b = document.createElement('button');
+    b.className = 'chip' + (n ? ' on' : '');
+    b.textContent = ch;
+    if (n) {
+      const sup = document.createElement('sup');
+      sup.textContent = String(n);
+      b.append(sup);
+      b.title = 'Натисніть, щоб прибрати останню рамку цієї літери';
+      b.addEventListener('click', () => {
+        const i = nb.sels.map((s) => s.char).lastIndexOf(ch);
+        if (i >= 0) nb.sels.splice(i, 1);
+        nbChips();
+        nbDraw();
+      });
+    }
+    box.append(b);
+  }
+  const lower = new Set(nb.sels.map((s) => s.char).filter((c) => LOWER.includes(c)));
+  $('nbHint').textContent = nb.sels.length
+    ? `Обведено: ${nb.sels.length}. Різних малих літер: ${lower.size} з ${LOWER.length}. Можна зберегти зараз і додати ще пізніше.`
+    : 'Обведіть першу літеру на фото.';
+  nbUpdateSave();
+}
+const nbUpdateSave = () => ($<HTMLButtonElement>('nbSave').disabled = !(nb.sels.length >= 3 && $<HTMLInputElement>('consent2').checked));
+$('consent2').addEventListener('change', nbUpdateSave);
+
+$('nbPhoto').addEventListener('change', async () => {
+  const f = $<HTMLInputElement>('nbPhoto').files?.[0];
+  if (!f) return;
+  try {
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    nb.gray = await decodePhoto(bytes as never);
+    const bmp = await createImageBitmap(new Blob([bytes]));
+    const c = document.createElement('canvas');
+    c.width = nb.gray.w;
+    c.height = nb.gray.h;
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+    nb.image = c;
+    nb.sels = [];
+    nb.zoom = 1;
+    $('nbLabel').textContent = `Фото: ${f.name} (обрати інше)`;
+    $('nbEditor').hidden = false;
+    nbDraw();
+    nbChips();
+    if (nb.gray.w < 1500 && nb.gray.h < 1500) toast('Фото досить маленьке — літери вийдуть тонкими. Краще оригінал з камери.', true);
+  } catch (e) {
+    toast(e instanceof TemplateReadError ? e.message : 'Не вдалося відкрити фото', true);
+  }
+});
+
+$('zoomIn').addEventListener('click', () => ((nb.zoom = Math.min(6, nb.zoom * 1.5)), nbDraw()));
+$('zoomOut').addEventListener('click', () => ((nb.zoom = Math.max(0.5, nb.zoom / 1.5)), nbDraw()));
+$('undoSel').addEventListener('click', () => (nb.sels.pop(), nbChips(), nbDraw()));
+$('panMode').addEventListener('change', () => {
+  const pan = $<HTMLInputElement>('panMode').checked;
+  $('viewer').classList.toggle('pan', pan);
+  nbCanvas.style.touchAction = pan ? 'auto' : 'none';
+});
+nbCanvas.style.touchAction = 'none';
+
+const toImg = (e: PointerEvent) => {
+  const r = nbCanvas.getBoundingClientRect();
+  const sc = nbScale();
+  return { x: (e.clientX - r.left) / sc, y: (e.clientY - r.top) / sc };
+};
+nbCanvas.addEventListener('pointerdown', (e) => {
+  if ($<HTMLInputElement>('panMode').checked || !nb.gray) return;
+  e.preventDefault();
+  nbCanvas.setPointerCapture(e.pointerId);
+  const p = toImg(e);
+  nb.pending = null;
+  $('selBar').hidden = true;
+  nb.drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+});
+nbCanvas.addEventListener('pointermove', (e) => {
+  if (!nb.drag) return;
+  const p = toImg(e);
+  nb.drag.x1 = p.x;
+  nb.drag.y1 = p.y;
+  nbDraw();
+});
+nbCanvas.addEventListener('pointerup', () => {
+  const d = nb.drag;
+  nb.drag = null;
+  if (!d || !nb.gray) return;
+  const sel: Selection = { char: '', x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0) };
+  if (sel.w < 4 || sel.h < 4) return nbDraw();
+  const cut = cutSelection(nb.gray, sel);
+  const th = $<HTMLCanvasElement>('selThumb');
+  const tctx = th.getContext('2d')!;
+  tctx.clearRect(0, 0, th.width, th.height);
+  if (!cut) {
+    toast('У рамці не знайдено чорнила — обведіть літеру ще раз', true);
+    return nbDraw();
+  }
+  const img = tctx.createImageData(cut.w, cut.h);
+  for (let i = 0; i < cut.alpha.length; i++) {
+    img.data[i * 4 + 2] = 140;
+    img.data[i * 4 + 3] = cut.alpha[i];
+  }
+  const tmp = document.createElement('canvas');
+  tmp.width = cut.w;
+  tmp.height = cut.h;
+  tmp.getContext('2d')!.putImageData(img, 0, 0);
+  const k = Math.min((th.width - 8) / cut.w, (th.height - 8) / cut.h);
+  tctx.drawImage(tmp, (th.width - cut.w * k) / 2, (th.height - cut.h * k) / 2, cut.w * k, cut.h * k);
+  nb.pending = sel;
+  $('selBar').hidden = false;
+  const input = $<HTMLInputElement>('selChar');
+  input.value = '';
+  input.focus();
+  nbDraw();
+});
+function nbAccept() {
+  const ch = $<HTMLInputElement>('selChar').value.trim();
+  if (!nb.pending) return;
+  if (!ch) return toast('Введіть літеру, яку ви обвели', true);
+  nb.sels.push({ ...nb.pending, char: ch });
+  nb.pending = null;
+  $('selBar').hidden = true;
+  nbChips();
+  nbDraw();
+}
+function nbCancel() {
+  nb.pending = null;
+  $('selBar').hidden = true;
+  nbDraw();
+}
+$('selOk').addEventListener('click', nbAccept);
+$('selCancel').addEventListener('click', nbCancel);
+$('selChar').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') nbAccept();
+  if (e.key === 'Escape') nbCancel();
+});
+window.addEventListener('resize', () => nbDraw());
+
+$('nbSave').addEventListener('click', async () => {
+  if (!nb.gray || !nb.sels.length) return;
+  const btn = $<HTMLButtonElement>('nbSave');
+  busy(btn, true);
+  await idle();
+  try {
+    const page = PHOTO_PAGE_BASE + (data?.pages.filter((p) => p >= PHOTO_PAGE_BASE).length ?? 0);
+    const { result, skipped } = lettersFromPhoto(nb.gray, nb.sels, page, data?.xHeight ?? 5);
+    if (!result.glyphs.length) return toast('У рамках не знайдено літер', true);
+    data = await buildProfile([result], data ?? undefined);
+    saveLocal();
+    await showProfile();
+    nb.sels = [];
+    nbChips();
+    nbDraw();
+    toast(`Збережено літер: ${result.glyphs.length}` + (skipped.length ? `, пропущено порожніх рамок: ${skipped.length}` : ''));
+  } catch (e) {
+    console.error(e);
+    toast('Не вдалося зберегти літери', true);
+  } finally {
+    busy(btn, false);
+    nbUpdateSave();
+  }
+});
 
 // --- старт ---
 try {

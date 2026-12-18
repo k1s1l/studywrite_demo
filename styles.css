@@ -77,3 +77,22 @@ input[type=range] { accent-color: var(--blue); }
   .card { flex-direction: column; padding: 18px; }
   .num { width: 32px; height: 32px; flex-basis: auto; }
 }
+
+.tabs { display: flex; gap: 6px; margin: 6px 0 14px; border-bottom: 1px solid var(--line); }
+.tab { border: 0; background: none; padding: 9px 14px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+.btn.sm { padding: 7px 12px; font-size: 14px; }
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0 8px; }
+.check.inline { margin: 0 8px; font-size: 14px; align-items: center; }
+.check.inline input { margin-top: 0; }
+.viewer { max-height: 70vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: #222; }
+.viewer canvas { display: block; cursor: crosshair; }
+.viewer.pan canvas { cursor: grab; }
+.selbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding: 10px; border-radius: 10px; background: var(--blue-l); }
+.selbar canvas { background: #fff; border: 1px solid var(--line); border-radius: 6px; }
+.selbar input { width: 52px; font: inherit; font-size: 22px; text-align: center; padding: 4px; border: 1px solid #bcd0ff; border-radius: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
+.chip { min-width: 30px; padding: 3px 7px; border-radius: 8px; background: #f0f2f7; color: #8a93a8; font-size: 15px; text-align: center; border: 0; cursor: default; }
+.chip.on { background: #e3f6ea; color: #17663a; cursor: pointer; }
+.chip sup { font-size: 10px; margin-left: 2px; }
+.profile-box { margin-bottom: 12px; }
