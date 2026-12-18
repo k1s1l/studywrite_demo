@@ -1,0 +1,40 @@
+{
+  "name": "studingwrite",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Сайт: будь-який текст вашим почерком — шаблон, фото, сторінки у PDF/JPG або «фото на столі»",
+  "main": "dist/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "template": "tsx scripts/template.ts"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "fflate": "^0.8.4",
+    "helmet": "^9.0.0",
+    "multer": "^2.5.0",
+    "pdf-lib": "^1.17.1",
+    "pino": "^10.4.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.12",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

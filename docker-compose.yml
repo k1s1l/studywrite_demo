@@ -1,0 +1,20 @@
+# Сайт для сервера, де працюють інші боти: без власних портів, HTTPS дає спільний Caddy (deploy/install.sh).
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      LOG_LEVEL: info
+      KEEP_DAYS: "180"
+    volumes:
+      - data:/data
+    networks:
+      web:
+        aliases: [studingwrite]
+
+volumes:
+  data:
+
+networks:
+  web:
+    external: true

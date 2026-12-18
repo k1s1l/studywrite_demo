@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StudyWrite — текст вашим почерком</title>
+  <meta name="description" content="Заповніть шаблон від руки, сфотографуйте — і отримайте будь-який текст вашим почерком у PDF.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <div class="brand">StudyWrite</div>
+      <h1>Будь-який текст — <span class="hand">вашим почерком</span></h1>
+      <p class="lead">Один раз заповніть шаблон від руки та сфотографуйте його. Далі вставляйте текст — і отримуйте сторінки, написані вашими літерами, у PDF для друку.</p>
+      <ol class="steps-mini">
+        <li><b>1</b> Шаблон</li>
+        <li><b>2</b> Фото</li>
+        <li><b>3</b> Текст → PDF</li>
+      </ol>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card" id="step1">
+      <div class="num">1</div>
+      <div>
+        <h2>Заповніть шаблон</h2>
+        <p>Роздрукуйте шаблон на А4 (масштаб 100%) і напишіть у кожній клітинці показану літеру — як пишете зазвичай, <b>темною ручкою</b>, на сірій лінії.</p>
+        <ul class="tips">
+          <li>Сторінки 1–2 — кирилиця, цифри, знаки (обов'язково).</li>
+          <li>Сторінка 3 — латиниця для формул (за бажанням).</li>
+          <li>Немає принтера — роздрукуйте в копі-центрі. Шаблон потрібен саме друкований: аркуш на фото ми знаходимо за чорними квадратами.</li>
+        </ul>
+        <a class="btn" href="/api/template.pdf" download>Завантажити шаблон (PDF)</a>
+      </div>
+    </section>
+
+    <section class="card" id="step2">
+      <div class="num">2</div>
+      <div class="grow">
+        <h2>Сфотографуйте аркуші</h2>
+        <p>Фото згори, при денному світлі, без тіні. Усі 4 чорні квадрати по кутах мають бути в кадрі. Можна обрати кілька фото одразу.</p>
+
+        <div id="noProfile">
+          <label class="file">
+            <input type="file" id="photos" accept="image/jpeg,image/png,image/webp" multiple>
+            <span id="photosLabel">Обрати фото</span>
+          </label>
+          <label class="check">
+            <input type="checkbox" id="consent">
+            <span>Це <b>мій власний</b> почерк. Я не використовуватиму сервіс для підписів, документів чи підробки чужого почерку.</span>
+          </label>
+          <button class="btn" id="createBtn" disabled>Розпізнати почерк</button>
+        </div>
+
+        <div id="hasProfile" hidden>
+          <div class="status" id="profileStatus"></div>
+          <details class="alphabet" id="alphabetBox">
+            <summary>Перевірити розпізнані літери</summary>
+            <img id="alphabetImg" alt="Ваші літери">
+          </details>
+          <div class="row">
+            <label class="file small">
+              <input type="file" id="morePhotos" accept="image/jpeg,image/png,image/webp" multiple>
+              <span>Додати / замінити сторінку</span>
+            </label>
+            <button class="btn ghost danger" id="deleteBtn">Видалити мій почерк</button>
+          </div>
+        </div>
+        <ul class="report" id="report"></ul>
+      </div>
+    </section>
+
+    <section class="card" id="step3">
+      <div class="num">3</div>
+      <div class="grow">
+        <h2>Вставте текст</h2>
+        <textarea id="text" maxlength="20000" placeholder="Наприклад: Тема. Закон Ома для ділянки кола…"></textarea>
+        <div class="counter"><span id="count">0</span> / 20000</div>
+        <div class="looks" role="radiogroup" aria-label="Вигляд">
+          <label class="look"><input type="radio" name="style" value="photo" checked><span><b>Фото на столі</b><small>як сфотографований зошит — щоб надіслати вчителю</small></span></label>
+          <label class="look"><input type="radio" name="style" value="flat"><span><b>Рівний аркуш</b><small>для друку на принтері</small></span></label>
+        </div>
+        <div class="options">
+          <label id="surfaceBox">Стіл
+            <select id="surface">
+              <option value="wood">Світле дерево</option>
+              <option value="darkwood">Темне дерево</option>
+              <option value="white">Світлий стіл</option>
+            </select>
+          </label>
+          <label>Папір
+            <select id="paper">
+              <option value="squares">Клітинка</option>
+              <option value="lines">Лінійка</option>
+              <option value="blank">Без фону (друк у справжній зошит)</option>
+            </select>
+          </label>
+          <label>Формат
+            <select id="format">
+              <option value="a4">А4</option>
+              <option value="notebook">Зошит 16,5×20,5 см</option>
+            </select>
+          </label>
+          <label>Ручка
+            <select id="ink">
+              <option value="blue">Синя</option>
+              <option value="black">Чорна</option>
+              <option value="violet">Фіолетова</option>
+            </select>
+          </label>
+          <label><span>Розмір літер: <output id="sizeOut">3.0</output> мм</span>
+            <input type="range" id="size" min="2" max="5" step="0.1" value="3">
+          </label>
+          <label><span>Природність: <output id="messOut">50</output>%</span>
+            <input type="range" id="mess" min="0" max="1" step="0.05" value="0.5">
+          </label>
+        </div>
+        <div class="row">
+          <button class="btn" id="previewBtn" disabled>Показати</button>
+          <button class="btn ghost" id="shuffleBtn" disabled title="Інші варіанти літер і нахилів">Інший варіант</button>
+          <button class="btn ghost" id="jpgBtn" disabled>Завантажити фото (JPG)</button>
+          <button class="btn ghost" id="pdfBtn" disabled>PDF</button>
+        </div>
+        <p class="hint" id="renderNote"></p>
+        <div class="previews" id="previews"></div>
+      </div>
+    </section>
+
+    <section class="rules">
+      <h3>Правила та приватність</h3>
+      <ul>
+        <li>Сервіс лише для <b>вашого власного</b> почерку. Заборонено: підписи, заяви, розписки, довідки та будь-які документи, а також чужий почерк.</li>
+        <li>Фото не зберігаються: ми вирізаємо з них лише літери. Почерк доступний тільки з цього браузера (за секретним ключем) і видаляється кнопкою «Видалити» або через 180 днів без використання.</li>
+        <li>Чи можна здавати такі сторінки — вирішує ваш навчальний заклад. Перевірте його правила.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="wrap foot">StudyWrite</footer>
+  <div class="toast" id="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
