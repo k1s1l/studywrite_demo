@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import { GlobalFonts } from '@napi-rs/canvas';
 
-export const LABEL_FONT = 'SWLabel';
+const LABEL_FAMILY = 'SWLabel';
+/** для ctx.font: свой шрифт, а в браузере — системный без засечек */
+export const LABEL_FONT = `${LABEL_FAMILY}, Arial, sans-serif`;
 const CANDIDATES = [
   '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
   '/usr/share/fonts/dejavu/DejaVuSans.ttf',
@@ -14,5 +16,5 @@ export function ensureFonts(): void {
   if (done) return;
   done = true;
   const file = CANDIDATES.find((f) => fs.existsSync(f));
-  if (file) GlobalFonts.registerFromPath(file, LABEL_FONT);
+  if (file) GlobalFonts.registerFromPath(file, LABEL_FAMILY);
 }
